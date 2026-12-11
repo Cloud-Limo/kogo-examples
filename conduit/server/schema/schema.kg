@@ -1,0 +1,31 @@
+// Each table's row class, written by hand until kogo schema writes
+// them; kogo check holds a select * into one to its table. A table
+// nothing reads whole has none: the join tables, session and comment.
+// A package of its own, so that an answer may take a table's name and
+// a file that holds both imports the row as ArticleRow (Kogo's
+// doc/way.md).
+package conduit.schema
+
+import kogo.time.Instant
+
+data class Person(
+    val id: Uuid,
+    val username: String,
+    val email: String,
+    val passwordHash: String,
+    val bio: String?,
+    val image: String?,
+    val createdAt: Instant,
+)
+
+data class Article(
+    val id: Uuid,
+    val slug: String,
+    val title: String,
+    val description: String,
+    val body: String,
+    val tagList: List<String>,
+    val authorId: Uuid,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+)
