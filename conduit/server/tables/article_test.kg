@@ -1,0 +1,13 @@
+package conduit
+
+import kogo.test.assertEquals
+
+environment Env
+
+committing "previews keeps the order of the ids it is given" { db, env ->
+    val ann = signedUp(db, env, "ann")
+    posted(db, env, ann, "Old")
+    posted(db, later(env, 1L), ann, "New")
+    val oldFirst = db.tx { tx -> tx.query<Uuid>(sql"select id from article order by created_at") }
+    assertEquals(listOf("Old", "New"), db.tx { tx -> previews(tx, null, oldFirst) }.map { it.title })
+}
