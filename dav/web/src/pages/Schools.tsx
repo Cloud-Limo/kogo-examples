@@ -1,11 +1,13 @@
 // The list of schools, by name, as the 2008 document lays it out. A
 // school's name opens its page.
 import { useAsk } from '../api/call'
+import { Refusal } from '../App'
 import { Link } from '../route'
 
 export function Schools() {
   const [schools] = useAsk('schools', {})
-  if (schools === undefined || !schools.ok) return null
+  if (schools === undefined) return null
+  if (!schools.ok) return <Refusal words={schools.refusal} />
   return (
     <>
       <h1>Schools</h1>
