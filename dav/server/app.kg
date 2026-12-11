@@ -1,0 +1,31 @@
+// The DAV's one list: every operation a page calls, and who may call
+// it. One kind of person signs in, a secretary of the competition, and
+// every page but the sign-in is a secretary's. A secretary is made by
+// the command addSecretary, not by a page.
+package dav
+
+import kogo.rpc.Request
+import kogo.time.Clock
+
+data class Env(val clock: Clock, val origin: String, val secure: Boolean)
+
+api dav checkedBy fromOurPage {
+    signIn        ungated
+    signOut       ungated
+    me            ungated
+    schools       gatedBy signedIn
+    school        gatedBy signedIn
+    addSchool     gatedBy signedIn
+    changeSchool  gatedBy signedIn
+}
+
+commands admin {
+    addSecretary
+}
+
+// Every call comes from the DAV's own page. A page of another site
+// cannot send application/json without asking first (spec 15.5), nor
+// set Origin.
+fun fromOurPage(tx: Tx, env: Env, request: Request): Either<String, Unit> = either {
+    ensure(request.header("Origin") == env.origin) { "Open the DAV's own page." }
+}

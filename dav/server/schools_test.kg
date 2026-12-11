@@ -1,0 +1,131 @@
+package dav
+
+import kogo.test.assertEquals
+import kogo.test.call
+
+environment Env
+
+// text of n characters.
+fun long(n: Int): String = "".padStart(n, 'x')
+
+committing "addSchool keeps the school as typed, a field left empty as none" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val made = call(db, env, ann, dav.addSchool, fields("Kew High").copy(region = " ", feePaid = "120"))
+    val school = made.ok()
+    assertEquals(School(school.id, "Kew High", "1 High Street", null, "Kew", "3101", "03 9853 0000", null,
+        1, 2, 0, 3, "120.00"), school)
+    assertEquals(listOf("+ school"), made.wrote())
+    assertEquals(school, call(db, env, ann, dav.school, SchoolRef(school.id)).ok())
+}
+
+committing "addSchool refuses a name another school has" { db, env ->
+    val ann = secretary(db, env, "ann")
+    added(db, env, ann, "Kew High")
+    assertEquals("There is a school named Kew High already.", call(db, env, ann, dav.addSchool, fields("Kew High")).refused())
+}
+
+committing "a text field holds as many characters as its column, and no more" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val add = { f: SchoolFields -> call(db, env, ann, dav.addSchool, f) }
+    val name = long(80)
+    assertEquals(name, add(fields(name)).ok().name)
+    assertEquals("Name is at most 80 characters.", add(fields(long(81))).refused())
+    assertEquals(long(60), add(fields("A").copy(addressLine1 = long(60))).ok().addressLine1)
+    assertEquals("Address line 1 is at most 60 characters.", add(fields("B").copy(addressLine1 = long(61))).refused())
+    assertEquals(long(60), add(fields("C").copy(addressLine2 = long(60))).ok().addressLine2)
+    assertEquals("Address line 2 is at most 60 characters.", add(fields("D").copy(addressLine2 = long(61))).refused())
+    assertEquals(long(40), add(fields("E").copy(suburb = long(40))).ok().suburb)
+    assertEquals("Suburb is at most 40 characters.", add(fields("F").copy(suburb = long(41))).refused())
+    assertEquals(long(20), add(fields("G").copy(telephoneNumber = long(20))).ok().telephoneNumber)
+    assertEquals("Telephone number is at most 20 characters.", add(fields("H").copy(telephoneNumber = long(21))).refused())
+    assertEquals(long(80), add(fields("I").copy(region = long(80))).ok().region)
+    assertEquals("Region is at most 80 characters.", add(fields("J").copy(region = long(81))).refused())
+}
+
+committing "addSchool refuses a required field left blank" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val add = { f: SchoolFields -> call(db, env, ann, dav.addSchool, f).refused() }
+    assertEquals("Name can't be blank.", add(fields(" ")))
+    assertEquals("Address line 1 can't be blank.", add(fields("A").copy(addressLine1 = "")))
+    assertEquals("Suburb can't be blank.", add(fields("A").copy(suburb = "\t")))
+    assertEquals("Telephone number can't be blank.", add(fields("A").copy(telephoneNumber = "")))
+}
+
+committing "a postcode is four digits, the first of which may be 0" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val add = { postcode: String -> call(db, env, ann, dav.addSchool, fields("Kew $postcode").copy(postcode = postcode)) }
+    assertEquals("0800", add("0800").ok().postcode)
+    val words = "Postcode is four digits, as 3000 or 0800."
+    assertEquals(words, add("310").refused())
+    assertEquals(words, add("31010").refused())
+    assertEquals(words, add("31a1").refused())
+    assertEquals(words, add(" 3101").refused())
+}
+
+committing "a school enters from 0 to 3 teams in each grade" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val add = { f: SchoolFields -> call(db, env, ann, dav.addSchool, f) }
+    val school = add(fields("Kew High").copy(aGradeTeams = "0", bGradeTeams = "3", cGradeTeams = " 2 ", dGradeTeams = "1")).ok()
+    assertEquals(listOf(0, 3, 2, 1), listOf(school.aGradeTeams, school.bGradeTeams, school.cGradeTeams, school.dGradeTeams))
+    assertEquals("A grade teams is a whole number from 0 to 3.", add(fields("A").copy(aGradeTeams = "-1")).refused())
+    assertEquals("B grade teams is a whole number from 0 to 3.", add(fields("A").copy(bGradeTeams = "4")).refused())
+    assertEquals("C grade teams is a whole number from 0 to 3.", add(fields("A").copy(cGradeTeams = "")).refused())
+    assertEquals("D grade teams is a whole number from 0 to 3.", add(fields("A").copy(dGradeTeams = "1.0")).refused())
+}
+
+committing "a fee is dollars, or dollars and cents, up to 999999.99" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val add = { fee: String -> call(db, env, ann, dav.addSchool, fields("Kew $fee").copy(feePaid = fee)) }
+    assertEquals("0.00", add("0").ok().feePaid)
+    assertEquals("0.05", add("0.05").ok().feePaid)
+    assertEquals("999999.99", add("999999.99").ok().feePaid)
+    val words = "Fee paid is dollars, or dollars and cents, as 120 or 120.50."
+    assertEquals(words, add("1000000").refused())
+    assertEquals(words, add("1.5").refused())
+    assertEquals(words, add("$120").refused())
+    assertEquals(words, add("-1").refused())
+    assertEquals(words, add("").refused())
+}
+
+committing "changeSchool writes what changed, the name too" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val kew = added(db, env, ann, "Kew High")
+    val changed = call(db, env, ann, dav.changeSchool,
+        ChangedSchool(kew, fields("Kew High School").copy(addressLine2 = "PO Box 1", region = "", aGradeTeams = "2", feePaid = "240")))
+    assertEquals("Kew High School", changed.ok().name)
+    assertEquals(listOf("school.a_grade_teams = 2", "school.address_line2 = PO Box 1", "school.fee_paid_cents = 24000",
+        "school.name = Kew High School", "school.region = null"), changed.wrote())
+}
+
+committing "changeSchool refuses a name another school has, and keeps the school's own" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val kew = added(db, env, ann, "Kew High")
+    added(db, env, ann, "Box Hill High")
+    assertEquals("There is a school named Box Hill High already.",
+        call(db, env, ann, dav.changeSchool, ChangedSchool(kew, fields("Box Hill High"))).refused())
+    assertEquals("Kew High", call(db, env, ann, dav.changeSchool, ChangedSchool(kew, fields("Kew High").copy(suburb = "Kew East"))).ok().name)
+}
+
+committing "changeSchool refuses what addSchool refuses" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val kew = added(db, env, ann, "Kew High")
+    assertEquals("Postcode is four digits, as 3000 or 0800.",
+        call(db, env, ann, dav.changeSchool, ChangedSchool(kew, fields("Kew High").copy(postcode = "310"))).refused())
+}
+
+committing "school and changeSchool refuse a school there is not" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val gone = newId()
+    assertEquals("There is no such school.", call(db, env, ann, dav.school, SchoolRef(gone)).refused())
+    assertEquals("There is no such school.", call(db, env, ann, dav.changeSchool, ChangedSchool(gone, fields("Kew High"))).refused())
+}
+
+committing "schools lists every school by name" { db, env ->
+    val ann = secretary(db, env, "ann")
+    added(db, env, ann, "Kew High")
+    added(db, env, ann, "Box Hill High")
+    added(db, env, ann, "Mentone Grammar")
+    val schools = call(db, env, ann, dav.schools, Unit).ok()
+    assertEquals(listOf("Box Hill High", "Kew High", "Mentone Grammar"), schools.map { it.name })
+    assertEquals(SchoolLine(schools[0].id, "Box Hill High", "East", "03 9853 0000", 1, 2, 0, 3, "120.50"), schools[0])
+}

@@ -1,0 +1,33 @@
+// The tests' builders. A secretary is made by the command, as whoever
+// runs the server makes one, and signs in through the page; a test acts
+// as them with the cookie they were given.
+package dav
+
+import kogo.rpc.Request
+import kogo.test.call
+import kogo.test.fixedClock
+import kogo.test.request
+import kogo.time.Duration
+
+// A call from the DAV's own page, by a stranger.
+fun page(env: Env): Request = request().with("Origin", env.origin)
+
+// name is made a secretary, as name@example.com with the password
+// "secret-name", and signs in.
+fun secretary(db: Db, env: Env, name: String): Request {
+    addSecretary(db, env, NewSecretary("$name@example.com", "secret-$name")).getOrNull() ?: error("$name is a secretary already")
+    val cookie = call(db, env, page(env), dav.signIn, SignIn("$name@example.com", "secret-$name")).cookies().single()
+    return page(env).withCookie(cookie.name, cookie.value)
+}
+
+// A school every field of which is filled and holds.
+fun fields(name: String): SchoolFields = SchoolFields(
+    name, "1 High Street", "", "Kew", "3101", "03 9853 0000", "East",
+    "1", "2", "0", "3", "120.50",
+)
+
+// who adds a school of that name; its id.
+fun added(db: Db, env: Env, who: Request, name: String): Uuid = call(db, env, who, dav.addSchool, fields(name)).ok().id
+
+// The environment, minutes after the test main's clock.
+fun later(env: Env, minutes: Long): Env = env.copy(clock = fixedClock(env.clock.now().plus(Duration.ofMinutes(minutes))))

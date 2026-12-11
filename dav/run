@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# One command from a database to the pages: migrates the database
+# DATABASE_URL names, empty or not, builds the server, and runs it and
+# the pages, on http://localhost:5639, until Ctrl-C stops both. KOGO
+# names the kogo binary.
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${DATABASE_URL:?name the database, as postgres://kogo:kogo@127.0.0.1/<name>}"
+kogo=${KOGO:-kogo}
+"$kogo" migrate db/migrations
+"$kogo" emit server out
+go build -o dav ./cmd/server
+[[ -d web/node_modules ]] || (cd web && npm ci)
+./dav &
+trap 'kill $!' EXIT
+cd web && npx vite

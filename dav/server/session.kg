@@ -1,0 +1,46 @@
+// Who is asking. The only file that reads the session's cookie, and
+// the only one that makes a Caller or a Signed. The cookie carries the
+// token and the row keeps its sha256, never the token.
+package dav
+
+import kogo.rpc.Cookie
+import kogo.rpc.Request
+import kogo.rpc.SameSite
+import kogo.text.sha256
+import kogo.time.Duration
+import kogo.time.Instant
+
+val SESSION: String = "dav"
+
+val SESSION_DAYS: Long = 30L
+
+// The secretary a live session names.
+data class Caller private constructor(val id: Uuid, val email: String)
+
+data class Signed private constructor(val tx: SerializableTx, val caller: Caller)
+
+// A stranger is null.
+fun callerOf(tx: Tx, env: Env, request: Request): Caller? {
+    val token = request.cookie(SESSION) ?: return null
+    return tx.queryOne<Caller>(sql"""
+        select s.id, s.email from session n join secretary s on s.id = n.secretary_id
+        where n.token_hash = ${sha256(token)} and n.expires_at > ${env.clock.now()}
+    """)
+}
+
+fun signedIn(tx: SerializableTx, env: Env, request: Request): Either<String, Signed> = either {
+    val caller = callerOf(tx, env, request) ?: raise("Sign in first.")
+    Signed(tx, caller)
+}
+
+fun startSession(tx: Tx, env: Env, secretary: Uuid): Cookie {
+    val token = randomString(40)
+    val ends: Instant = env.clock.now().plus(Duration.ofDays(SESSION_DAYS))
+    tx.execute(sql"insert into session (token_hash, secretary_id, expires_at) values (${sha256(token)}, $secretary, $ends)")
+    return Cookie(SESSION, token, "/", SESSION_DAYS * 86400, SameSite.Lax, env.secure, true)
+}
+
+fun endSession(tx: Tx, env: Env, request: Request): Cookie {
+    request.cookie(SESSION)?.let { tx.execute(sql"delete from session where token_hash = ${sha256(it)}") }
+    return Cookie(SESSION, "", "/", 0L, SameSite.Lax, env.secure, true)
+}
