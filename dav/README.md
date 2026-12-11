@@ -1,0 +1,81 @@
+# The DAV example, in Kogo
+
+A small system for the secretary of a schools' debating competition,
+the Debaters' Association of Victoria's, built in Kogo to its way of
+building an application (Kogo's `doc/way.md`). `doc/dav-2008.md` is
+the document it comes from, written in 2008: a first version, then six
+changes, each forcing a different kind of change to a schema and the
+pages over it. This is the first version; each change is a PR of its
+own after it.
+
+## The first version
+
+One page shows a school and changes it, or adds one; another lists the
+schools by name. A secretary signs in to use either. Each field is
+checked by the server, which says what it refuses in words the page
+shows: a field's length, a postcode of four digits, from 0 to 3 teams
+in each grade, and a fee in dollars and cents.
+
+The 2008 model is kept where its mistakes are what the changes mend:
+the four team counts are four columns, the region is text, and the fee
+is one amount. Two are mended now, because Kogo's way forbids them: a
+school's key is a uuid `id`, so its name is a unique column that can
+change, and a field left empty is null, never a value standing in for
+none.
+
+## What is here
+
+| Path | What |
+| -- | -- |
+| `db/migrations/` | the numbered migrations, applied by `kogo migrate` |
+| `db/fresh` | makes a database and its tests' template, then migrates both |
+| `run` | migrates a database, builds the server, and runs it and the pages |
+| `server/` | the Kogo: package `dav`, a file for each subject, its test beside it |
+| `server/schema/` | the row classes, package `dav.schema`, as `kogo schema` writes them |
+| `cmd/server`, `cmd/test` | the Go `main` of the server, which runs a command too, and of the tests |
+| `web/` | the pages; every call goes through `web/src/api/call.ts` |
+| `web/PACKAGES.md` | each package of the front end, and why |
+| `web/e2e/` | the smoke test and the school page's test, in Playwright |
+| `ci/check` | the checks and the Kogo tests |
+
+The Go that `kogo emit` writes goes to `out/`, and is not committed.
+
+## Run it
+
+You need Go 1.27, Node 24, and Postgres 18 on this machine, with a role
+`kogo` whose password is `kogo`, and `sudo -u postgres` to make
+databases. Kogo is the commit `go.mod` names:
+
+```sh
+go install github.com/Cloud-Limo/kogo/cmd/kogo@ee4fc27
+export DATABASE_URL=postgres://kogo:kogo@127.0.0.1/dav
+db/fresh dav                     # dav and dav_template, migrated
+./run                            # the server on 127.0.0.1:8639, the pages on http://localhost:5639
+```
+
+`./run` migrates whatever database `DATABASE_URL` names, an empty one
+too, and Ctrl-C stops the server and the pages together. A secretary
+is made from the command line, by the server's binary, which `./run`
+builds:
+
+```sh
+./dav addSecretary --email secretary@example.com --password '...'
+```
+
+The checks and the Kogo tests, on the database `db/fresh` made:
+
+```sh
+(cd web && npm ci)
+ci/check
+```
+
+The two browser tests, with `./run` running, make a secretary of their
+own on the database `DATABASE_URL` names:
+
+```sh
+(cd web && npx playwright install chromium-headless-shell && npx playwright test)
+```
+
+## Licence
+
+Apache 2.0, as the repository is.
