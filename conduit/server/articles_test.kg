@@ -62,6 +62,12 @@ committing "articles lists the newest first, ten to a page" { db, env ->
     assertEquals("There is no page 0.", call(db, env, page(env), conduit.articles, anyPage(0)).refused())
 }
 
+committing "a page far past the end is empty" { db, env ->
+    val ann = signedUp(db, env, "ann")
+    posted(db, env, ann, "Only")
+    assertEquals(listOf<ArticlePreview>(), call(db, env, page(env), conduit.articles, anyPage(300000000)).ok().articles)
+}
+
 committing "articles with ten has one page" { db, env ->
     val ann = signedUp(db, env, "ann")
     for (i in 1..10) {

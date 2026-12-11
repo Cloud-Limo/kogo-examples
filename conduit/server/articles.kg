@@ -55,7 +55,7 @@ fun articles(tx: SerializableTx, env: Env, request: Request, input: ArticleQuery
                 select from favorite v join person q on q.id = v.person_id
                 where v.article_id = a.id and q.username = ${input.favoritedBy}))
         order by a.created_at desc, a.id
-        limit ${PAGE_SIZE}::integer offset ${(input.page - 1) * PAGE_SIZE}::integer
+        limit ${PAGE_SIZE}::integer offset ${(input.page - 1).toLong() * PAGE_SIZE}::bigint
     """)
     Articles(previews(tx, reader, found.map { it.id }), pages(found))
 }
@@ -68,7 +68,7 @@ fun feed(env: Env, call: Signed, input: PageNumber): Either<String, Articles> = 
         from article a join follow f on f.followee_id = a.author_id
         where f.follower_id = ${call.reader.id}
         order by a.created_at desc, a.id
-        limit ${PAGE_SIZE}::integer offset ${(input.page - 1) * PAGE_SIZE}::integer
+        limit ${PAGE_SIZE}::integer offset ${(input.page - 1).toLong() * PAGE_SIZE}::bigint
     """)
     Articles(previews(call.tx, call.reader, found.map { it.id }), pages(found))
 }
