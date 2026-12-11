@@ -6,7 +6,7 @@ import { useState, type FormEvent } from 'react'
 import type { Comment, User } from '../api/conduit'
 import { call, useAsk } from '../api/call'
 import { Link, go } from '../route'
-import { Refusal, avatar } from '../App'
+import { Refusal, avatar, profileHref } from '../App'
 
 export function ArticlePage({ user, slug }: { user: User | null; slug: string }) {
   const [answer, again] = useAsk('article', { slug })
@@ -25,7 +25,7 @@ export function ArticlePage({ user, slug }: { user: User | null; slug: string })
     if (done.ok) again()
     else setRefusal(done.refusal)
   }
-  const author = `/profile/${article.author.username}`
+  const author = profileHref(article.author.username)
   return (
     <div className="article-page">
       <div className="banner">
@@ -109,11 +109,11 @@ function Comments({ user, slug }: { user: User | null; slug: string }) {
               <p className="card-text">{c.body}</p>
             </div>
             <div className="card-footer">
-              <Link href={`/profile/${c.author.username}`} className="comment-author">
+              <Link href={profileHref(c.author.username)} className="comment-author">
                 <img src={avatar(c.author.image)} className="comment-author-img" />
               </Link>
               &nbsp;
-              <Link href={`/profile/${c.author.username}`} className="comment-author">{c.author.username}</Link>
+              <Link href={profileHref(c.author.username)} className="comment-author">{c.author.username}</Link>
               <span className="date-posted">{c.createdAt}</span>
               {c.canDelete && (
                 <span className="mod-options" onClick={() => remove(c)}>

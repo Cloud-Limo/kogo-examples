@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from '../api/conduit'
 import { call } from '../api/call'
 import { go } from '../route'
-import { Refusal } from '../App'
+import { Refusal, profileHref } from '../App'
 
 export function Settings({ user, changed }: { user: User | null; changed: () => void }) {
   const [refusal, setRefusal] = useState<string>()
@@ -22,7 +22,7 @@ export function Settings({ user, changed }: { user: User | null; changed: () => 
     })
     if (!answer.ok) return setRefusal(answer.refusal)
     changed()
-    go(`/profile/${answer.value.username}`)
+    go(profileHref(answer.value.username))
   }
   async function signOut() {
     const answer = await call('signOut', {})

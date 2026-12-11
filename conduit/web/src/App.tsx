@@ -10,6 +10,11 @@ import { ArticlePage } from './pages/Article'
 import { Settings } from './pages/Settings'
 import { Profile } from './pages/Profile'
 
+// A person's page, or its favourites tab, whatever their name holds.
+export function profileHref(username: string, favorites = false): string {
+  return `/profile/${encodeURIComponent(username)}${favorites ? '/favorites' : ''}`
+}
+
 // A person's picture, or the default where they gave none.
 export function avatar(image: string | null): string {
   return image ?? '/default-avatar.svg'
@@ -34,8 +39,8 @@ export function App() {
   else if (path === '/editor' || at('/editor/')) page = <Editor user={user} slug={at('/editor/')} />
   else if (at('/article/')) page = <ArticlePage user={user} slug={at('/article/')!} />
   else if (path === '/settings') page = <Settings user={user} changed={again} />
-  else if (at('/profile/')) {
-    const [username, tab] = at('/profile/')!.split('/')
+  else if (path.startsWith('/profile/')) {
+    const [username, tab] = path.slice('/profile/'.length).split('/').map(decodeURIComponent)
     page = <Profile user={user} username={username} favorites={tab === 'favorites'} />
   }
   else page = <Home user={user} tag={at('/tag/')} />
@@ -55,7 +60,7 @@ export function App() {
               <>
                 <Tab href="/editor" path={path}><i className="ion-compose"></i>&nbsp;New Article</Tab>
                 <Tab href="/settings" path={path}><i className="ion-gear-a"></i>&nbsp;Settings</Tab>
-                <Tab href={`/profile/${user.username}`} path={path}>
+                <Tab href={profileHref(user.username)} path={path}>
                   <img src={avatar(user.image)} className="user-pic" />
                   {user.username}
                 </Tab>

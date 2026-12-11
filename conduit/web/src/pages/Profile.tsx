@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { Profile as Person, User } from '../api/conduit'
 import { call, useAsk } from '../api/call'
 import { Link, go, useLocation } from '../route'
-import { Refusal, avatar } from '../App'
+import { Refusal, avatar, profileHref } from '../App'
 import { List } from './Home'
 
 export function Profile({ user, username, favorites }: { user: User | null; username: string; favorites: boolean }) {
@@ -19,7 +19,7 @@ function Shown({ user, person, favorites }: { user: User | null; person: Person;
   const page = parseInt(url.searchParams.get('page') ?? '1') || 1
   const [shown, setShown] = useState(person)
   const [refusal, setRefusal] = useState<string>()
-  const home = `/profile/${encodeURIComponent(person.username)}`
+  const home = profileHref(person.username)
   const mine = user?.username === person.username
   async function follow() {
     if (user === null) return go('/login')

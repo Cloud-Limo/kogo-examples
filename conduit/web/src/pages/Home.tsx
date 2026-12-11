@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { ArticlePreview, Articles, User } from '../api/conduit'
 import { call, useAsk, type Answer } from '../api/call'
 import { Link, go, useLocation } from '../route'
-import { Refusal, avatar } from '../App'
+import { Refusal, avatar, profileHref } from '../App'
 
 export function Home({ user, tag }: { user: User | null; tag: string | null }) {
   const url = useLocation()
@@ -104,7 +104,7 @@ function Preview({ article, user }: { article: ArticlePreview; user: User | null
     if (answer.ok) setShown(answer.value)
     else setRefusal(answer.refusal)
   }
-  const author = `/profile/${shown.author.username}`
+  const author = profileHref(shown.author.username)
   return (
     <div className="article-preview">
       <Refusal words={refusal} />
