@@ -6,7 +6,7 @@ building an application (Kogo's `doc/way.md`). `doc/dav-2008.md` is
 the document it comes from, written in 2008: a first version, then six
 changes, each forcing a different kind of change to a schema and the
 pages over it. This is the first version; each change is a PR of its
-own after it.
+own after it. The first of them, a nickname, has landed.
 
 ## The first version
 
@@ -23,6 +23,16 @@ school's key is a uuid `id`, so its name is a unique column that can
 change, and a field left empty is null, never a value standing in for
 none.
 
+## The nickname
+
+A school has a nickname of up to 20 characters, which no other school
+has: a unique column, not the new key the 2008 document makes it,
+since the key is the id. The school's page has it above the name, and
+tells a nickname in use under its box as the secretary leaves the box,
+by asking the reader the save reads it with. The list sorts by name or
+by nickname, and a box above it finds a school by the start of its
+nickname.
+
 ## What is here
 
 | Path | What |
@@ -35,8 +45,8 @@ none.
 | `cmd/server`, `cmd/test` | the Go `main` of the server, which runs a command too, and of the tests |
 | `web/` | the pages; every call goes through `web/src/api/call.ts` |
 | `web/PACKAGES.md` | each package of the front end, and why |
-| `web/e2e/` | the smoke test and the school page's test, in Playwright |
-| `ci/check` | the checks and the Kogo tests |
+| `web/e2e/` | the smoke test, the school page's test and the nickname's, in Playwright |
+| `ci/check` | the checks, the Kogo tests and the browser tests |
 
 The Go that `kogo emit` writes goes to `out/`, and is not committed.
 
@@ -47,7 +57,7 @@ You need Go 1.27, Node 24, and Postgres 18 on this machine, with a role
 databases. Kogo is the commit `go.mod` names:
 
 ```sh
-go install github.com/Cloud-Limo/kogo/cmd/kogo@ee4fc27
+go install github.com/Cloud-Limo/kogo/cmd/kogo@44ebbd6
 export DATABASE_URL=postgres://kogo:kogo@127.0.0.1/dav
 db/fresh dav                     # dav and dav_template, migrated
 ./run                            # the server on 127.0.0.1:8639, the pages on http://localhost:5639
@@ -62,18 +72,14 @@ builds:
 ./dav addSecretary --email secretary@example.com --password '...'
 ```
 
-The checks and the Kogo tests, on the database `db/fresh` made:
+The checks, the Kogo tests and the browser tests, on the database
+`db/fresh` made. The browser tests start the server and the pages
+where `./run` is not already running them, and make a secretary of
+their own:
 
 ```sh
-(cd web && npm ci)
+(cd web && npm ci && npx playwright install chromium-headless-shell)
 ci/check
-```
-
-The two browser tests, with `./run` running, make a secretary of their
-own on the database `DATABASE_URL` names:
-
-```sh
-(cd web && npx playwright install chromium-headless-shell && npx playwright test)
 ```
 
 ## Licence

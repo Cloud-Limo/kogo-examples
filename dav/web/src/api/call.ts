@@ -11,8 +11,9 @@ export type Name = keyof Dav
 export type Input<N extends Name> = Dav[N]['input']
 export type Value<N extends Name> = Dav[N]['value']
 
-// What a call answered: its value, or the server's refusal in words.
-export type Answer<T> = { ok: true; value: T } | { ok: false; refusal: string }
+// What a call answered: its value, or the server's refusal in words,
+// with the key of the box it is about, or null.
+export type Answer<T> = { ok: true; value: T } | { ok: false; refusal: string; field: string | null }
 
 let tell = (failure: string) => console.error(failure)
 
@@ -42,7 +43,7 @@ export async function call<N extends Name>(name: N, input: Input<N>): Promise<An
   } catch {
     return failed(`${name}: no answer the page could read`)
   }
-  return outcome.type === 'ok' ? { ok: true, value: outcome.value } : { ok: false, refusal: outcome.message }
+  return outcome.type === 'ok' ? { ok: true, value: outcome.value } : { ok: false, refusal: outcome.message, field: outcome.field }
 }
 
 // Asks again whenever its input changes, and when again() is called

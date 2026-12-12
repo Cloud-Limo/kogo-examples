@@ -5,9 +5,11 @@ import { signIn } from './signIn'
 // change in the list, and see a refusal the server gives.
 test('the secretary changes a school, and is told what the server refuses', async ({ page }) => {
   const name = `Changed High ${Date.now()}`
+  const nickname = `C${Date.now()}`
   await signIn(page)
   await page.getByRole('link', { name: 'Add a school' }).click()
-  await page.getByLabel('Name').fill(name)
+  await page.getByLabel('Nickname').fill(nickname)
+  await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Address Line 1').fill('1 High Street')
   await page.getByLabel('Suburb').fill('Kew')
   await page.getByLabel('Postcode').fill('3101')

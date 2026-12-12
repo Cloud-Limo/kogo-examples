@@ -16,10 +16,17 @@ committing "each operation answers a stranger and a secretary as the list says" 
     val kew = added(db, env, ann, "Kew High")
     val signIn = "Sign in first."
     // schools and school: a secretary's alone.
-    assertEquals(signIn, call(db, env, nobody, dav.schools, Unit).refused())
-    assertEquals(listOf("Kew High"), call(db, env, ann, dav.schools, Unit).ok().map { it.name })
+    val byName = SchoolsBy(SchoolOrder.Name)
+    assertEquals(signIn, call(db, env, nobody, dav.schools, byName).refused())
+    assertEquals(listOf("Kew High"), call(db, env, ann, dav.schools, byName).ok().map { it.name })
     assertEquals(signIn, call(db, env, nobody, dav.school, SchoolRef(kew)).refused())
     assertEquals("Kew High", call(db, env, ann, dav.school, SchoolRef(kew)).ok().name)
+    // findSchools and readNickname: a secretary's alone, as each
+    // tells whether a nickname is in use.
+    assertEquals(signIn, call(db, env, nobody, dav.findSchools, NicknameStart("Kew")).refused())
+    assertEquals(listOf("Kew High"), call(db, env, ann, dav.findSchools, NicknameStart("Kew")).ok().map { it.name })
+    assertEquals(signIn, call(db, env, nobody, dav.readNickname, NicknameText(null, "KHS")).refused())
+    assertEquals(NicknameReading(null), call(db, env, ann, dav.readNickname, NicknameText(null, "KHS")).ok())
     // addSchool and changeSchool: a secretary's alone.
     assertEquals(signIn, call(db, env, nobody, dav.addSchool, fields("Box Hill High")).refused())
     assertEquals(signIn, call(db, env, nobody, dav.changeSchool, ChangedSchool(kew, fields("Kew"))).refused())
@@ -34,5 +41,5 @@ committing "a call from any page but the DAV's own is forbidden, signed in or no
     val ann = secretary(db, env, "ann")
     val forbidden = Called.Forbidden("Open the DAV's own page.")
     assertEquals(forbidden, call(db, env, request(), dav.me, Unit))
-    assertEquals(forbidden, call(db, env, ann.with("Origin", "https://elsewhere.example"), dav.schools, Unit))
+    assertEquals(forbidden, call(db, env, ann.with("Origin", "https://elsewhere.example"), dav.schools, SchoolsBy(SchoolOrder.Name)))
 }

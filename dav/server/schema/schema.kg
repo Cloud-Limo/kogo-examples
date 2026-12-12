@@ -17,6 +17,7 @@ data class School(
     val cGradeTeams: Int,
     val dGradeTeams: Int,
     val feePaidCents: Long,
+    val nickname: String,
 )
 
 data class Secretary(

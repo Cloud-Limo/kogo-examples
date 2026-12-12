@@ -6,11 +6,27 @@ export type ChangedSchool = {
   id: string
   school: SchoolFields
 }
+export type FoundSchool = {
+  id: string
+  nickname: string
+  name: string
+}
 export type Me = {
   email: string
 }
+export type NicknameReading = {
+  refusal: string | null
+}
+export type NicknameStart = {
+  text: string
+}
+export type NicknameText = {
+  id: string | null
+  nickname: string
+}
 export type School = {
   id: string
+  nickname: string
   name: string
   addressLine1: string
   addressLine2: string | null
@@ -25,6 +41,7 @@ export type School = {
   feePaid: string
 }
 export type SchoolFields = {
+  nickname: string
   name: string
   addressLine1: string
   addressLine2: string
@@ -40,6 +57,7 @@ export type SchoolFields = {
 }
 export type SchoolLine = {
   id: string
+  nickname: string
   name: string
   region: string | null
   telephoneNumber: string
@@ -49,8 +67,12 @@ export type SchoolLine = {
   dGradeTeams: number
   feePaid: string
 }
+export type SchoolOrder = "Name" | "Nickname"
 export type SchoolRef = {
   id: string
+}
+export type SchoolsBy = {
+  by: SchoolOrder
 }
 export type SignIn = {
   email: string
@@ -61,8 +83,10 @@ export interface Dav {
   signIn: {input: SignIn; value: Me}
   signOut: {input: {[k: string]: never}; value: {[k: string]: never}}
   me: {input: {[k: string]: never}; value: Me | null}
-  schools: {input: {[k: string]: never}; value: SchoolLine[]}
+  schools: {input: SchoolsBy; value: SchoolLine[]}
   school: {input: SchoolRef; value: School}
+  findSchools: {input: NicknameStart; value: FoundSchool[]}
+  readNickname: {input: NicknameText; value: NicknameReading}
   addSchool: {input: SchoolFields; value: School}
   changeSchool: {input: ChangedSchool; value: School}
 }

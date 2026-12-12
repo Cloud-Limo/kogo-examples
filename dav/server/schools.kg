@@ -1,13 +1,16 @@
-// The schools: the list of them by name, and the one page that shows a
-// school and changes it. The page sends each field as the secretary
-// typed it; this file reads it into the row's values, refusing the
-// first field the row cannot hold, in the words the page shows.
+// The schools: the list of them by name or nickname, a school found
+// by its nickname, and the one page that shows a school and changes
+// it. The page sends each field as the secretary typed it; this file
+// reads it into the row's values, refusing the first field the row
+// cannot hold, in the words the page shows under that field's box.
 package dav
 
 import dav.schema.School as SchoolRow
+import kogo.rpc.Refused
 
 // A school's fields as the page holds them: text, as typed.
 data class SchoolFields(
+    val nickname: String,
     val name: String,
     val addressLine1: String,
     val addressLine2: String,
@@ -26,10 +29,29 @@ data class SchoolRef(val id: Uuid)
 
 data class ChangedSchool(val id: Uuid, val school: SchoolFields)
 
+// The column the list of schools is sorted by.
+enum class SchoolOrder { Name, Nickname }
+
+data class SchoolsBy(val by: SchoolOrder)
+
+// A nickname as typed in the box of the school id, or of a new one,
+// null, for its reader to read as the secretary leaves the box.
+data class NicknameText(val id: Uuid?, val nickname: String)
+
+// The nickname's refusal, in the words its save gives, or null.
+data class NicknameReading(val refusal: String?)
+
+// What the secretary has typed of a nickname, to find its school by.
+data class NicknameStart(val text: String)
+
+// A school found by its nickname.
+data class FoundSchool(val id: Uuid, val nickname: String, val name: String)
+
 // A school as the page shows it. A field with nothing in it is null;
 // the fee is dollars and cents, as 120.50.
 data class School(
     val id: Uuid,
+    val nickname: String,
     val name: String,
     val addressLine1: String,
     val addressLine2: String?,
@@ -47,6 +69,7 @@ data class School(
 // A row of the list of schools.
 data class SchoolLine(
     val id: Uuid,
+    val nickname: String,
     val name: String,
     val region: String?,
     val telephoneNumber: String,
@@ -58,6 +81,7 @@ data class SchoolLine(
 )
 
 // The longest each text column holds, as its varchar says.
+private val NICKNAME_MAX: Int = 20
 private val NAME_MAX: Int = 80
 private val ADDRESS_LINE_MAX: Int = 60
 private val SUBURB_MAX: Int = 40
@@ -73,10 +97,13 @@ private val POSTCODE: Regex = Regex("^[0-9]{4}$")
 // is more than any school pays.
 private val DOLLARS: Regex = Regex("^([0-9]{1,6})(\\.([0-9]{2}))?$")
 
+// Kept without the spaces at its ends, so that " Kew" is "Kew" and
+// clashes with it.
 private fun required(label: String, text: String, max: Int): Either<String, String> = either {
-    ensure(!text.isBlank()) { "$label can't be blank." }
-    ensure(text.length <= max) { "$label is at most $max characters." }
-    text
+    val kept = text.trim()
+    ensure(kept.isNotEmpty()) { "$label can't be blank." }
+    ensure(kept.length <= max) { "$label is at most $max characters." }
+    kept
 }
 
 // None, where the secretary wrote nothing: a column holds null, never ''.
@@ -95,67 +122,100 @@ private fun cents(text: String): Either<String, Long> = either {
     dollars * 100 + (found.groupValues[3].toLongOrNull() ?: 0L)
 }
 
+// The nickname's reader: the save reads it with this, and the page
+// asks it, by readNickname, as the secretary leaves the box. A nickname
+// is the school's alone; id is the school's own, or null for a new one.
+private fun nickname(tx: Tx, id: Uuid?, text: String): Either<String, String> = either {
+    val nickname = required("Nickname", text, NICKNAME_MAX).bind()
+    ensure(!tx.exists(sql"select from school where nickname = $nickname and id is distinct from $id")) {
+        "There is a school nicknamed $nickname already."
+    }
+    nickname
+}
+
+// A field's refusal, as the words under the box at key of the input.
+private fun <A> Either<String, A>.at(key: String): Either<Refused, A> = mapLeft { Refused(it, key) }
+
 private fun dollars(cents: Long): String = "${cents / 100}.${"${cents % 100}".padStart(2, '0')}"
 
 // What the secretary typed, as the row it makes, or the first field
-// refused. Each refuses everything school's checks would, and more.
-private fun entered(id: Uuid, f: SchoolFields): Either<String, SchoolRow> = either {
-    val name = required("Name", f.name, NAME_MAX).bind()
-    val line1 = required("Address line 1", f.addressLine1, ADDRESS_LINE_MAX).bind()
-    val line2 = optional("Address line 2", f.addressLine2, ADDRESS_LINE_MAX).bind()
-    val suburb = required("Suburb", f.suburb, SUBURB_MAX).bind()
-    ensure(POSTCODE.matches(f.postcode)) { "Postcode is four digits, as 3000 or 0800." }
-    val telephone = required("Telephone number", f.telephoneNumber, TELEPHONE_MAX).bind()
-    val region = optional("Region", f.region, REGION_MAX).bind()
+// refused, named by its key under the input's path at. Each refuses
+// everything school's checks would, and more.
+private fun entered(tx: Tx, id: Uuid, f: SchoolFields, at: String): Either<Refused, SchoolRow> = either {
+    val nickname = nickname(tx, id, f.nickname).at("${at}nickname").bind()
+    val name = required("Name", f.name, NAME_MAX).at("${at}name").bind()
+    val line1 = required("Address line 1", f.addressLine1, ADDRESS_LINE_MAX).at("${at}addressLine1").bind()
+    val line2 = optional("Address line 2", f.addressLine2, ADDRESS_LINE_MAX).at("${at}addressLine2").bind()
+    val suburb = required("Suburb", f.suburb, SUBURB_MAX).at("${at}suburb").bind()
+    ensure(POSTCODE.matches(f.postcode)) { Refused("Postcode is four digits, as 3000 or 0800.", "${at}postcode") }
+    val telephone = required("Telephone number", f.telephoneNumber, TELEPHONE_MAX).at("${at}telephoneNumber").bind()
+    val region = optional("Region", f.region, REGION_MAX).at("${at}region").bind()
     SchoolRow(
         id, name, line1, line2, suburb, f.postcode, telephone, region,
-        teams("A", f.aGradeTeams).bind(), teams("B", f.bGradeTeams).bind(),
-        teams("C", f.cGradeTeams).bind(), teams("D", f.dGradeTeams).bind(),
-        cents(f.feePaid).bind(),
+        teams("A", f.aGradeTeams).at("${at}aGradeTeams").bind(), teams("B", f.bGradeTeams).at("${at}bGradeTeams").bind(),
+        teams("C", f.cGradeTeams).at("${at}cGradeTeams").bind(), teams("D", f.dGradeTeams).at("${at}dGradeTeams").bind(),
+        cents(f.feePaid).at("${at}feePaid").bind(), nickname,
     )
 }
 
 private fun shown(row: SchoolRow): School = School(
-    row.id, row.name, row.addressLine1, row.addressLine2, row.suburb, row.postcode, row.telephoneNumber,
+    row.id, row.nickname, row.name, row.addressLine1, row.addressLine2, row.suburb, row.postcode, row.telephoneNumber,
     row.region, row.aGradeTeams, row.bGradeTeams, row.cGradeTeams, row.dGradeTeams, dollars(row.feePaidCents),
 )
 
 private fun taken(name: String): String = "There is a school named $name already."
 
-fun schools(env: Env, call: Signed, input: Unit): Either<String, List<SchoolLine>> = either {
-    call.tx.query<SchoolRow>(sql"select * from school order by name").map {
-        SchoolLine(it.id, it.name, it.region, it.telephoneNumber,
+fun schools(env: Env, call: Signed, input: SchoolsBy): Either<String, List<SchoolLine>> = either {
+    val rows = when (input.by) {
+        SchoolOrder.Name -> call.tx.query<SchoolRow>(sql"select * from school order by name")
+        SchoolOrder.Nickname -> call.tx.query<SchoolRow>(sql"select * from school order by nickname")
+    }
+    rows.map {
+        SchoolLine(it.id, it.nickname, it.name, it.region, it.telephoneNumber,
             it.aGradeTeams, it.bGradeTeams, it.cGradeTeams, it.dGradeTeams, dollars(it.feePaidCents))
     }
+}
+
+// The schools whose nickname starts with what is typed, in any case,
+// by nickname; none while nothing is typed.
+fun findSchools(env: Env, call: Signed, input: NicknameStart): Either<String, List<FoundSchool>> = either {
+    val start = input.text.trim()
+    if (start.isEmpty()) emptyList() else call.tx.query<FoundSchool>(sql"""
+        select id, nickname, name from school where starts_with(lower(nickname), lower($start)) order by nickname
+    """)
+}
+
+fun readNickname(env: Env, call: Signed, input: NicknameText): Either<String, NicknameReading> = either {
+    NicknameReading(nickname(call.tx, input.id, input.nickname).fold({ it }, { null }))
 }
 
 fun school(env: Env, call: Signed, input: SchoolRef): Either<String, School> = either {
     shown(call.tx.queryOne<SchoolRow>(sql"select * from school where id = ${input.id}") ?: raise("There is no such school."))
 }
 
-fun addSchool(env: Env, call: Signed, input: SchoolFields): Either<String, School> = either {
-    val s = entered(newId(), input).bind()
+fun addSchool(env: Env, call: Signed, input: SchoolFields): Either<Refused, School> = either {
+    val s = entered(call.tx, newId(), input, "").bind()
     val made = call.tx.queryOne<SchoolRow>(sql"""
-        insert into school (id, name, address_line1, address_line2, suburb, postcode, telephone_number, region,
+        insert into school (id, nickname, name, address_line1, address_line2, suburb, postcode, telephone_number, region,
             a_grade_teams, b_grade_teams, c_grade_teams, d_grade_teams, fee_paid_cents)
-        values (${s.id}, ${s.name}, ${s.addressLine1}, ${s.addressLine2}, ${s.suburb}, ${s.postcode},
+        values (${s.id}, ${s.nickname}, ${s.name}, ${s.addressLine1}, ${s.addressLine2}, ${s.suburb}, ${s.postcode},
             ${s.telephoneNumber}, ${s.region}, ${s.aGradeTeams}, ${s.bGradeTeams}, ${s.cGradeTeams},
             ${s.dGradeTeams}, ${s.feePaidCents})
-        on conflict do nothing returning *
-    """) ?: raise(taken(s.name))
+        on conflict (name) do nothing returning *
+    """) ?: raise(Refused(taken(s.name), "name"))
     shown(made)
 }
 
-fun changeSchool(env: Env, call: Signed, input: ChangedSchool): Either<String, School> = either {
-    val s = entered(input.id, input.school).bind()
-    ensure(!call.tx.exists(sql"select from school where name = ${s.name} and id <> ${s.id}")) { taken(s.name) }
+fun changeSchool(env: Env, call: Signed, input: ChangedSchool): Either<Refused, School> = either {
+    val s = entered(call.tx, input.id, input.school, "school.").bind()
+    ensure(!call.tx.exists(sql"select from school where name = ${s.name} and id <> ${s.id}")) { Refused(taken(s.name), "school.name") }
     val changed = call.tx.queryOne<SchoolRow>(sql"""
-        update school set name = ${s.name}, address_line1 = ${s.addressLine1}, address_line2 = ${s.addressLine2},
+        update school set nickname = ${s.nickname}, name = ${s.name}, address_line1 = ${s.addressLine1}, address_line2 = ${s.addressLine2},
             suburb = ${s.suburb}, postcode = ${s.postcode}, telephone_number = ${s.telephoneNumber},
             region = ${s.region}, a_grade_teams = ${s.aGradeTeams}, b_grade_teams = ${s.bGradeTeams},
             c_grade_teams = ${s.cGradeTeams}, d_grade_teams = ${s.dGradeTeams}, fee_paid_cents = ${s.feePaidCents}
         where id = ${s.id}
         returning *
-    """) ?: raise("There is no such school.")
+    """) ?: raise(Refused("There is no such school.", null))
     shown(changed)
 }

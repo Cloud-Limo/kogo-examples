@@ -1,7 +1,8 @@
 // A school's one page, which shows it and changes it, or adds a new
 // one. Each field is sent as typed; the server reads it, and its
-// refusal is shown.
-import { useState, type FormEvent } from 'react'
+// refusal is shown under the box it names. The nickname's box asks its
+// reader as the secretary leaves it, so a clash is told then.
+import { Fragment, useState, type FocusEvent, type FormEvent } from 'react'
 import type { School, SchoolFields } from '../api/dav'
 import { call, useAsk } from '../api/call'
 import { go } from '../route'
@@ -9,6 +10,7 @@ import { Refusal } from '../App'
 
 // The fields, in the 2008 document's order.
 const FIELDS: [keyof SchoolFields, string][] = [
+  ['nickname', 'Nickname'],
   ['name', 'Name'],
   ['addressLine1', 'Address Line 1'],
   ['addressLine2', 'Address Line 2'],
@@ -27,7 +29,7 @@ const FIELDS: [keyof SchoolFields, string][] = [
 function shown(school: School | null): SchoolFields {
   const s = school
   return {
-    name: s?.name ?? '', addressLine1: s?.addressLine1 ?? '', addressLine2: s?.addressLine2 ?? '',
+    nickname: s?.nickname ?? '', name: s?.name ?? '', addressLine1: s?.addressLine1 ?? '', addressLine2: s?.addressLine2 ?? '',
     suburb: s?.suburb ?? '', postcode: s?.postcode ?? '', telephoneNumber: s?.telephoneNumber ?? '',
     region: s?.region ?? '', aGradeTeams: String(s?.aGradeTeams ?? 0), bGradeTeams: String(s?.bGradeTeams ?? 0),
     cGradeTeams: String(s?.cGradeTeams ?? 0), dGradeTeams: String(s?.dGradeTeams ?? 0), feePaid: s?.feePaid ?? '0',
@@ -48,8 +50,24 @@ function Existing({ id }: { id: string }) {
 
 function SchoolForm({ school }: { school: School | null }) {
   const [saved, setSaved] = useState(school)
-  const [refusal, setRefusal] = useState<string>()
+  // What the server said of each box, by its key, and of none, by ''.
+  const [told, setTold] = useState<Record<string, string>>({})
   const [said, setSaid] = useState<string>()
+  // changeSchool's input holds the fields under school, so its
+  // refusal names a box as school.<key>.
+  const at = saved === null ? '' : 'school.'
+  const forget = (key: string) => setTold(({ [key]: _, ...rest }) => rest)
+  // The nickname's reader, asked as the secretary leaves its box. Its
+  // words show while the box still holds what was read.
+  async function leftNickname(e: FocusEvent<HTMLInputElement>) {
+    const box = e.currentTarget
+    const nickname = box.value
+    const answer = await call('readNickname', { id: saved?.id ?? null, nickname })
+    if (box.value !== nickname) return
+    const words = answer.ok ? answer.value.refusal : answer.refusal
+    if (words === null) forget('nickname')
+    else setTold(t => ({ ...t, nickname: words }))
+  }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = new FormData(e.currentTarget)
@@ -59,9 +77,9 @@ function SchoolForm({ school }: { school: School | null }) {
       : await call('changeSchool', { id: saved.id, school: fields })
     if (!answer.ok) {
       setSaid(undefined)
-      return setRefusal(answer.refusal)
+      return setTold({ [answer.field?.slice(at.length) ?? '']: answer.refusal })
     }
-    setRefusal(undefined)
+    setTold({})
     setSaid('Saved.')
     setSaved(answer.value)
     if (saved === null) go(`/school/${answer.value.id}`)
@@ -70,10 +88,17 @@ function SchoolForm({ school }: { school: School | null }) {
   return (
     <form onSubmit={save} key={JSON.stringify(values)}>
       <h1>{saved === null ? 'A new school' : saved.name}</h1>
-      <Refusal words={refusal} />
+      <Refusal words={told['']} />
       {said && <p className="said">{said}</p>}
       {FIELDS.map(([name, label]) => (
-        <label key={name}>{label} <input type="text" name={name} defaultValue={values[name]} /></label>
+        <Fragment key={name}>
+          <label>
+            {label}{' '}
+            <input type="text" name={name} defaultValue={values[name]} onInput={() => forget(name)}
+              onBlur={name === 'nickname' ? leftNickname : undefined} />
+          </label>
+          <Refusal words={told[name]} />
+        </Fragment>
       ))}
       <button type="submit">Save</button>
     </form>

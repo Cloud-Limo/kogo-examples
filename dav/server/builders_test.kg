@@ -20,9 +20,10 @@ fun secretary(db: Db, env: Env, name: String): Request {
     return page(env).withCookie(cookie.name, cookie.value)
 }
 
-// A school every field of which is filled and holds.
+// A school every field of which is filled and holds, nicknamed as its
+// name's first 20 characters.
 fun fields(name: String): SchoolFields = SchoolFields(
-    name, "1 High Street", "", "Kew", "3101", "03 9853 0000", "East",
+    name.take(20), name, "1 High Street", "", "Kew", "3101", "03 9853 0000", "East",
     "1", "2", "0", "3", "120.50",
 )
 
