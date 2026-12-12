@@ -3,7 +3,7 @@ module dav
 go 1.27.4
 
 require (
-	github.com/Cloud-Limo/kogo v0.0.0-20261211185627-ee4fc2786971
+	github.com/Cloud-Limo/kogo v0.0.0-20261212022507-44ebbd659641
 	github.com/jackc/pgx/v5 v5.12.0
 )
 

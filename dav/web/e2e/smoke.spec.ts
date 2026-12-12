@@ -5,9 +5,11 @@ import { signIn } from './signIn'
 // find it in the list.
 test('the secretary adds a school and finds it in the list', async ({ page }) => {
   const name = `Smoke High ${Date.now()}`
+  const nickname = `S${Date.now()}`
   await signIn(page)
   await page.getByRole('link', { name: 'Add a school' }).click()
-  await page.getByLabel('Name').fill(name)
+  await page.getByLabel('Nickname').fill(nickname)
+  await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Address Line 1').fill('1 High Street')
   await page.getByLabel('Suburb').fill('Kew')
   await page.getByLabel('Postcode').fill('3101')

@@ -31,3 +31,8 @@ fi
 (cd web && npx tsc --noEmit -p .)
 # The tests, with test.Unread and test.Unreached set (cmd/test).
 "$kogo" test server out ./cmd/test
+
+# Every browser test, against the server built here and the pages
+# (web/playwright.config.ts starts each that is not running).
+go build -o dav ./cmd/server
+(cd web && npx playwright test)
