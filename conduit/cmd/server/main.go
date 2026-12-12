@@ -15,7 +15,7 @@ import (
 	"github.com/Cloud-Limo/kogo/prelude/kogo/rpc"
 	ktime "github.com/Cloud-Limo/kogo/prelude/kogo/time"
 
-	"conduit/out/conduit"
+	app "conduit/out"
 )
 
 func main() {
@@ -34,8 +34,8 @@ func main() {
 		log.Error("pool", "error", err)
 		os.Exit(2)
 	}
-	env := conduit.Env{Clock: ktime.SystemClock(), Origin: *origin, Secure: false}
-	http.Handle("/api/", http.StripPrefix("/api", rpc.NewHandler(conduit.Conduit, pool, env, log)))
+	env := app.Env_().Clock(ktime.SystemClock()).Origin(*origin).Secure(false)
+	http.Handle("/api/", http.StripPrefix("/api", rpc.NewHandler(app.Conduit, pool, env, log)))
 	log.Info("listening", "addr", *addr)
 	if err := http.ListenAndServe(*addr, nil); err != nil {
 		log.Error("listen", "error", err)

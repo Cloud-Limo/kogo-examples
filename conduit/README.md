@@ -94,7 +94,7 @@ You need Go 1.27, Node 24, and Postgres 18 on this machine, with a role
 databases. Kogo is the commit `go.mod` names:
 
 ```sh
-go install github.com/Cloud-Limo/kogo/cmd/kogo@0380770
+go install github.com/Cloud-Limo/kogo/cmd/kogo@6017271
 export DATABASE_URL=postgres://kogo:kogo@127.0.0.1/conduit
 db/fresh conduit                 # conduit and conduit_template, migrated
 (cd web && npm ci && npx playwright install chromium)

@@ -3,7 +3,7 @@ module conduit
 go 1.27.4
 
 require (
-	github.com/Cloud-Limo/kogo v0.0.0-20261212014534-0380770d8244
+	github.com/Cloud-Limo/kogo v0.0.0-20261212101754-60172715b82d
 	github.com/jackc/pgx/v5 v5.12.0
 )
 
