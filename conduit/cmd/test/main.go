@@ -13,7 +13,7 @@ import (
 	"github.com/Cloud-Limo/kogo/prelude/kogo/test"
 	ktime "github.com/Cloud-Limo/kogo/prelude/kogo/time"
 
-	"conduit/out/conduit"
+	app "conduit/out"
 )
 
 func main() {
@@ -34,7 +34,7 @@ func main() {
 	// A password's hash at the least cost, as a test needs no more.
 	password.Memory, password.Passes = 64, 1
 	clock := test.FixedClock(ktime.Moment("2026-12-10T09:00:00Z"))
-	failed := test.Run(ctx, pool, os.Stdout, conduit.Env{Clock: clock, Origin: "http://localhost:5641", Secure: false})
+	failed := test.Run(ctx, pool, os.Stdout, app.Env_().Clock(clock).Origin("http://localhost:5641").Secure(false))
 	pool.Close()
 	if failed > 0 {
 		os.Exit(1)
