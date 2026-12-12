@@ -64,8 +64,11 @@ db/fresh dav                     # dav and dav_template, migrated
 ```
 
 `./run` migrates whatever database `DATABASE_URL` names, an empty one
-too, and Ctrl-C stops the server and the pages together. A secretary
-is made from the command line, by the server's binary, which `./run`
+too, and Ctrl-C stops the server and the pages together. A database
+made before the nickname holds schools that have none, and migration
+002 refuses it: make it again with `db/fresh dav`, which drops it.
+
+A secretary is made from the command line, by the server's binary, which `./run`
 builds:
 
 ```sh
