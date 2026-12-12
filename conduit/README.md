@@ -66,11 +66,11 @@ RealWorld's own browser suite runs against this build too: see
 | `db/fresh` | makes a database and its tests' template, then migrates both |
 | `server/` | the Kogo: package `conduit`, a file for each subject, its test beside it |
 | `server/tables/` | a statement more than one subject reads |
-| `server/schema/` | the row classes, package `conduit.schema` |
+| `server/schema/` | the row classes, package `conduit.schema`, written by `kogo schema` |
 | `cmd/server`, `cmd/test` | the Go `main` of the server and of the tests |
 | `web/` | the pages; every call goes through `web/src/api/call.ts` |
 | `web/PACKAGES.md` | each package of the front end, and why |
-| `ci/check` | the checks and the tests, with the three checks Kogo's way asks of an application |
+| `ci/check` | the checks, the tests and the browser test, with the three checks Kogo's way asks of an application |
 
 The Go that `kogo emit` writes goes to `out/`, and is not committed.
 
@@ -94,18 +94,18 @@ You need Go 1.27, Node 24, and Postgres 18 on this machine, with a role
 databases. Kogo is the commit `go.mod` names:
 
 ```sh
-go install github.com/Cloud-Limo/kogo/cmd/kogo@7527a29
+go install github.com/Cloud-Limo/kogo/cmd/kogo@0380770
 export DATABASE_URL=postgres://kogo:kogo@127.0.0.1/conduit
 db/fresh conduit                 # conduit and conduit_template, migrated
-(cd web && npm ci)
-ci/check                         # the checks and the tests
-kogo emit server out && go build -o conduit-server ./cmd/server
-./conduit-server &               # on 127.0.0.1:8641
+(cd web && npm ci && npx playwright install chromium)
+ci/check                         # the checks, the tests, the browser test
+./conduit-server &               # built by ci/check, on 127.0.0.1:8641
 (cd web && npx vite)             # the pages, on http://localhost:5641
 ```
 
 `kogo migrate db/migrations` applies a new migration to the database
-`DATABASE_URL` names.
+`DATABASE_URL` names, and `kogo schema conduit server/schema/schema.kg`
+then writes the row classes again: `ci/check` fails while they differ.
 
 ## Their suite
 
