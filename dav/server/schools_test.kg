@@ -23,8 +23,10 @@ committing "addSchool keeps the school as typed, a field left empty as none" { d
 
 committing "a text field is kept without the spaces at its ends" { db, env ->
     val ann = secretary(db, env, "ann")
-    val school = call(db, env, ann, dav.addSchool, fields(" Kew High ").copy(nickname = " KHS\t", suburb = " Kew")).ok()
+    val school = call(db, env, ann, dav.addSchool,
+        fields(" Kew High ").copy(nickname = " KHS\t", suburb = " Kew", postcode = " 3101")).ok()
     assertEquals(listOf("KHS", "Kew High", "Kew"), listOf(school.nickname, school.name, school.suburb))
+    assertEquals("3101", db.tx { tx -> tx.querySingle<String>(sql"select postcode from school") })
     assertEquals(Called.Refused("There is a school named Kew High already.", "name"),
         call(db, env, ann, dav.addSchool, fields("Kew High  ").copy(nickname = "Kew")))
 }
@@ -94,7 +96,6 @@ committing "a postcode is four digits, the first of which may be 0" { db, env ->
     assertEquals(refused, add("310"))
     assertEquals(refused, add("31010"))
     assertEquals(refused, add("31a1"))
-    assertEquals(refused, add(" 3101"))
 }
 
 committing "a school enters from 0 to 3 teams in each grade" { db, env ->
