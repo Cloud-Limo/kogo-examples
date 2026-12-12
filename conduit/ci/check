@@ -6,10 +6,12 @@ cd "$(dirname "$0")/.."
 : "${DATABASE_URL:?name the database, as postgres://kogo:kogo@127.0.0.1/<name>}"
 kogo=${KOGO:-kogo}
 
-# The Kogo checks, and the TypeScript the list writes, as committed.
+# The Kogo checks, and what is written from the schema and the list,
+# as committed: the row classes and the TypeScript.
+"$kogo" schema conduit server/schema/schema.kg
 "$kogo" check server
 "$kogo" ts server web/src/api
-git diff --exit-code -- web/src/api
+git diff --exit-code -- server/schema web/src/api
 
 # No default, and no view that reads the clock (ci/no-clock.sql).
 found=$(psql -qXAt "$DATABASE_URL" -f ci/no-clock.sql)
@@ -29,3 +31,7 @@ fi
 (cd web && npx tsc --noEmit -p .)
 # The tests, with test.Unread and test.Unreached set (cmd/test).
 "$kogo" test server out ./cmd/test
+# Every browser test, against the server built here and the pages
+# (web/playwright.config.ts starts both).
+go build -o conduit-server ./cmd/server
+(cd web && npx playwright test)
