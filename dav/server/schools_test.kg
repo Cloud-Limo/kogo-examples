@@ -16,7 +16,7 @@ committing "addSchool keeps the school as typed, a field left empty as none" { d
     val made = call(db, env, ann, dav.addSchool, fields("Kew High").copy(nickname = "KHS", region = " ", feePaid = "120"))
     val school = made.ok()
     assertEquals(School(school.id, "KHS", "Kew High", "1 High Street", null, "Kew", "3101", "03 9853 0000", null,
-        1, 2, 0, 3, "120.00"), school)
+        1, 2, 0, 3, "120.00", null), school)
     assertEquals(listOf("+ school"), made.wrote())
     assertEquals(school, call(db, env, ann, dav.school, SchoolRef(school.id)).ok())
 }
@@ -123,14 +123,36 @@ committing "a fee is dollars, or dollars and cents, up to 999999.99" { db, env -
     assertEquals(refused, add(""))
 }
 
-committing "changeSchool writes what changed, the name and nickname too" { db, env ->
+committing "the date a fee was paid is a day of the calendar, told as its box is left in the save's words" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val read = { text: String -> call(db, env, ann, dav.readDateFeePaid, DateFeePaidText(text)).ok().refusal }
+    val add = { text: String -> call(db, env, ann, dav.addSchool, fields("Kew $text").copy(dateFeePaid = text)) }
+    val words = "Date fee paid is a day, written as 2026-12-31."
+    assertEquals(null, read(""))
+    assertEquals(null, read(" 2028-02-29 "))
+    assertEquals(words, read("2026-02-29"))
+    assertEquals(words, read("2026-2-3"))
+    assertEquals(words, read("31/12/2026"))
+    assertEquals(words, read("0000-01-01"))
+    assertEquals("2028-02-29", "${add(" 2028-02-29 ").ok().dateFeePaid}")
+    assertEquals(Called.Refused(words, "dateFeePaid"), add("2026-02-29"))
+}
+
+committing "a fee of 0 has no date paid, a fee of a cent may" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val add = { fee: String -> call(db, env, ann, dav.addSchool, fields("Kew $fee").copy(feePaid = fee, dateFeePaid = "2026-12-01")) }
+    assertEquals(Called.Refused("A fee of 0 has no date paid: leave this empty, or enter the fee.", "dateFeePaid"), add("0"))
+    assertEquals("0.01", add("0.01").ok().feePaid)
+}
+
+committing "changeSchool writes what changed, the name, nickname and date fee paid too" { db, env ->
     val ann = secretary(db, env, "ann")
     val kew = added(db, env, ann, "Kew High")
-    val changed = call(db, env, ann, dav.changeSchool,
-        ChangedSchool(kew, fields("Kew High School").copy(nickname = "KHS", addressLine2 = "PO Box 1", region = "", aGradeTeams = "2", feePaid = "240")))
+    val changed = call(db, env, ann, dav.changeSchool, ChangedSchool(kew, fields("Kew High School").copy(
+        nickname = "KHS", addressLine2 = "PO Box 1", region = "", aGradeTeams = "2", feePaid = "240", dateFeePaid = "2026-12-01")))
     assertEquals(listOf("KHS", "Kew High School"), listOf(changed.ok().nickname, changed.ok().name))
-    assertEquals(listOf("school.a_grade_teams = 2", "school.address_line2 = PO Box 1", "school.fee_paid_cents = 24000",
-        "school.name = Kew High School", "school.nickname = KHS", "school.region = null"), changed.wrote())
+    assertEquals(listOf("school.a_grade_teams = 2", "school.address_line2 = PO Box 1", "school.date_fee_paid = 2026-12-01",
+        "school.fee_paid_cents = 24000", "school.name = Kew High School", "school.nickname = KHS", "school.region = null"), changed.wrote())
 }
 
 committing "changeSchool refuses a name or a nickname another school has, and keeps the school's own" { db, env ->

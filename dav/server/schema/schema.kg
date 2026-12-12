@@ -2,6 +2,7 @@
 package dav.schema
 
 import kogo.time.Instant
+import kogo.time.LocalDate
 
 data class School(
     val id: Uuid,
@@ -18,6 +19,7 @@ data class School(
     val dGradeTeams: Int,
     val feePaidCents: Long,
     val nickname: String,
+    val dateFeePaid: LocalDate?,
 )
 
 data class Secretary(

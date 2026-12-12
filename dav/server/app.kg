@@ -10,15 +10,17 @@ import kogo.time.Clock
 data class Env(val clock: Clock, val origin: String, val secure: Boolean)
 
 api dav checkedBy fromOurPage {
-    signIn        ungated
-    signOut       ungated
-    me            ungated
-    schools       gatedBy signedIn
-    school        gatedBy signedIn
-    findSchools   gatedBy signedIn
-    readNickname  gatedBy signedIn
-    addSchool     gatedBy signedIn
-    changeSchool  gatedBy signedIn
+    signIn          ungated
+    signOut         ungated
+    me              ungated
+    schools         gatedBy signedIn
+    school          gatedBy signedIn
+    findSchools     gatedBy signedIn
+    readNickname    gatedBy signedIn
+    readDateFeePaid gatedBy signedIn
+    receipts        gatedBy signedIn
+    addSchool       gatedBy signedIn
+    changeSchool    gatedBy signedIn
 }
 
 commands admin {

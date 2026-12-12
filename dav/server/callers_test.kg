@@ -27,6 +27,13 @@ committing "each operation answers a stranger and a secretary as the list says" 
     assertEquals(listOf("Kew High"), call(db, env, ann, dav.findSchools, NicknameStart("Kew")).ok().map { it.name })
     assertEquals(signIn, call(db, env, nobody, dav.readNickname, NicknameText(null, "KHS")).refused())
     assertEquals(NicknameReading(null), call(db, env, ann, dav.readNickname, NicknameText(null, "KHS")).ok())
+    // readDateFeePaid and receipts: a secretary's alone, as the
+    // receipts are the DAV's money.
+    assertEquals(signIn, call(db, env, nobody, dav.readDateFeePaid, DateFeePaidText("2026-12-01")).refused())
+    assertEquals(DateFeePaidReading(null), call(db, env, ann, dav.readDateFeePaid, DateFeePaidText("2026-12-01")).ok())
+    val byDay = ReceiptsBy(ReceiptPeriod.Day)
+    assertEquals(signIn, call(db, env, nobody, dav.receipts, byDay).refused())
+    assertEquals(listOf<Receipt>(), call(db, env, ann, dav.receipts, byDay).ok())
     // addSchool and changeSchool: a secretary's alone.
     assertEquals(signIn, call(db, env, nobody, dav.addSchool, fields("Box Hill High")).refused())
     assertEquals(signIn, call(db, env, nobody, dav.changeSchool, ChangedSchool(kew, fields("Kew"))).refused())

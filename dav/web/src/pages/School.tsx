@@ -1,10 +1,11 @@
 // A school's one page, which shows it and changes it, or adds a new
 // one. Each field is sent as typed; the server reads it, and its
-// refusal is shown under the box it names. The nickname's box asks its
-// reader as the secretary leaves it, so a clash is told then.
+// refusal is shown under the box it names. The nickname's box and the
+// date fee paid's ask their readers as the secretary leaves each, so a
+// clash or a day that is none is told then.
 import { Fragment, useState, type FocusEvent, type FormEvent } from 'react'
 import type { School, SchoolFields } from '../api/dav'
-import { call, useAsk } from '../api/call'
+import { call, useAsk, type Answer } from '../api/call'
 import { go } from '../route'
 import { Refusal } from '../App'
 
@@ -23,7 +24,16 @@ const FIELDS: [keyof SchoolFields, string][] = [
   ['cGradeTeams', 'C Grade teams'],
   ['dGradeTeams', 'D Grade teams'],
   ['feePaid', 'Fee Paid'],
+  ['dateFeePaid', 'Date Fee Paid'],
 ]
+
+// The boxes told as the secretary leaves them, each by the reader the
+// save reads it with, given what the box holds and the school's id.
+type Reader = (text: string, id: string | null) => Promise<Answer<{ refusal: string | null }>>
+const READERS: Partial<Record<keyof SchoolFields, Reader>> = {
+  nickname: (nickname, id) => call('readNickname', { id, nickname }),
+  dateFeePaid: text => call('readDateFeePaid', { text }),
+}
 
 // What the form shows of a school, or of none yet.
 function shown(school: School | null): SchoolFields {
@@ -33,6 +43,7 @@ function shown(school: School | null): SchoolFields {
     suburb: s?.suburb ?? '', postcode: s?.postcode ?? '', telephoneNumber: s?.telephoneNumber ?? '',
     region: s?.region ?? '', aGradeTeams: String(s?.aGradeTeams ?? 0), bGradeTeams: String(s?.bGradeTeams ?? 0),
     cGradeTeams: String(s?.cGradeTeams ?? 0), dGradeTeams: String(s?.dGradeTeams ?? 0), feePaid: s?.feePaid ?? '0',
+    dateFeePaid: s?.dateFeePaid ?? '',
   }
 }
 
@@ -57,16 +68,16 @@ function SchoolForm({ school }: { school: School | null }) {
   // refusal names a box as school.<key>.
   const at = saved === null ? '' : 'school.'
   const forget = (key: string) => setTold(({ [key]: _, ...rest }) => rest)
-  // The nickname's reader, asked as the secretary leaves its box. Its
-  // words show while the box still holds what was read.
-  async function leftNickname(e: FocusEvent<HTMLInputElement>) {
+  // A box's reader, asked as the secretary leaves it. Its words show
+  // while the box still holds what was read.
+  async function left(name: keyof SchoolFields, read: Reader, e: FocusEvent<HTMLInputElement>) {
     const box = e.currentTarget
-    const nickname = box.value
-    const answer = await call('readNickname', { id: saved?.id ?? null, nickname })
-    if (box.value !== nickname) return
+    const text = box.value
+    const answer = await read(text, saved?.id ?? null)
+    if (box.value !== text) return
     const words = answer.ok ? answer.value.refusal : answer.refusal
-    if (words === null) forget('nickname')
-    else setTold(t => ({ ...t, nickname: words }))
+    if (words === null) forget(name)
+    else setTold(t => ({ ...t, [name]: words }))
   }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -90,16 +101,19 @@ function SchoolForm({ school }: { school: School | null }) {
       <h1>{saved === null ? 'A new school' : saved.name}</h1>
       <Refusal words={told['']} />
       {said && <p className="said">{said}</p>}
-      {FIELDS.map(([name, label]) => (
-        <Fragment key={name}>
-          <label>
-            {label}{' '}
-            <input type="text" name={name} defaultValue={values[name]} onInput={() => forget(name)}
-              onBlur={name === 'nickname' ? leftNickname : undefined} />
-          </label>
-          <Refusal words={told[name]} />
-        </Fragment>
-      ))}
+      {FIELDS.map(([name, label]) => {
+        const read = READERS[name]
+        return (
+          <Fragment key={name}>
+            <label>
+              {label}{' '}
+              <input type="text" name={name} defaultValue={values[name]} onInput={() => forget(name)}
+                onBlur={read && (e => left(name, read, e))} />
+            </label>
+            <Refusal words={told[name]} />
+          </Fragment>
+        )
+      })}
       <button type="submit">Save</button>
     </form>
   )

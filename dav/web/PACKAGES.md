@@ -15,9 +15,9 @@ pages read alike.
 | `typescript` | Holds each call to the types `kogo ts` writes: the point of the calling layer. |
 | `@types/react` | React's types. |
 | `@types/react-dom` | React DOM's types. |
-| `@playwright/test` | The smoke test and the school page's test. |
+| `@playwright/test` | The browser tests: the smoke test, and one for a page or a change. |
 
-Not taken: a router (`src/route.tsx`, Conduit's, is all three pages
+Not taken: a router (`src/route.tsx`, Conduit's, is all four pages
 need); a form library (each form is read once, with `FormData`, and
 sent as it is); a money or number library (the server reads every
 field and writes the fee as text); a component kit or CSS (how the
