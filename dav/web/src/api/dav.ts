@@ -6,6 +6,12 @@ export type ChangedSchool = {
   id: string
   school: SchoolFields
 }
+export type DateFeePaidReading = {
+  refusal: string | null
+}
+export type DateFeePaidText = {
+  text: string
+}
 export type FoundSchool = {
   id: string
   nickname: string
@@ -24,6 +30,14 @@ export type NicknameText = {
   id: string | null
   nickname: string
 }
+export type Receipt = {
+  period: string
+  total: string
+}
+export type ReceiptPeriod = "Day" | "Week" | "Month"
+export type ReceiptsBy = {
+  by: ReceiptPeriod
+}
 export type School = {
   id: string
   nickname: string
@@ -39,6 +53,7 @@ export type School = {
   cGradeTeams: number
   dGradeTeams: number
   feePaid: string
+  dateFeePaid: string | null
 }
 export type SchoolFields = {
   nickname: string
@@ -54,6 +69,7 @@ export type SchoolFields = {
   cGradeTeams: string
   dGradeTeams: string
   feePaid: string
+  dateFeePaid: string
 }
 export type SchoolLine = {
   id: string
@@ -87,6 +103,8 @@ export interface Dav {
   school: {input: SchoolRef; value: School}
   findSchools: {input: NicknameStart; value: FoundSchool[]}
   readNickname: {input: NicknameText; value: NicknameReading}
+  readDateFeePaid: {input: DateFeePaidText; value: DateFeePaidReading}
+  receipts: {input: ReceiptsBy; value: Receipt[]}
   addSchool: {input: SchoolFields; value: School}
   changeSchool: {input: ChangedSchool; value: School}
 }

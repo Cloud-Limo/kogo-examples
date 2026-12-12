@@ -1,5 +1,5 @@
 // Where the page is, and moving without a reload: the history API,
-// which is all three pages need of a router.
+// which is all four pages need of a router.
 import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 'react'
 
 export function go(to: string) {

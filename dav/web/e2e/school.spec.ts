@@ -24,7 +24,7 @@ test('the secretary changes a school, and is told what the server refuses', asyn
   await page.getByLabel('Postcode').fill('0800')
   await page.getByLabel('Region').fill('East')
   await page.getByLabel('A Grade teams').fill('2')
-  await page.getByLabel('Fee Paid').fill('240.50')
+  await page.getByLabel('Fee Paid', { exact: true }).fill('240.50')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.locator('.said')).toHaveText('Saved.')
   await expect(page.locator('.refusal')).toHaveCount(0)

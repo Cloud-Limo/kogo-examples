@@ -1,0 +1,39 @@
+// The report of fee receipts: the sum of the fees paid on each day,
+// or in each week or month, from the date each school paid. A day on
+// which no school paid is not in it, nor a fee whose day is not known.
+package dav
+
+import kogo.time.LocalDate
+import kogo.time.layout
+
+// The length of time each line of the report sums.
+enum class ReceiptPeriod { Day, Week, Month }
+
+data class ReceiptsBy(val by: ReceiptPeriod)
+
+// A line of the report: the period, named as the page shows it, and
+// the fees paid in it, in dollars and cents.
+data class Receipt(val period: String, val total: String)
+
+private data class Sum(val starts: LocalDate, val cents: Long)
+
+// A week starts on Monday, as date_trunc's does, and is named by it:
+// "Week of Mon 7 Dec 2026".
+fun receipts(env: Env, call: Signed, input: ReceiptsBy): Either<String, List<Receipt>> = either {
+    val unit = when (input.by) {
+        ReceiptPeriod.Day -> "day"
+        ReceiptPeriod.Week -> "week"
+        ReceiptPeriod.Month -> "month"
+    }
+    call.tx.query<Sum>(sql"""
+        select date_trunc($unit, date_fee_paid::timestamp)::date as "starts!", sum(fee_paid_cents)::bigint as "cents!"
+        from school where date_fee_paid is not null group by 1 order by 1
+    """).map {
+        val period = when (input.by) {
+            ReceiptPeriod.Day -> layout(it.starts, "Mon 2 Jan 2006")
+            ReceiptPeriod.Week -> "Week of ${layout(it.starts, "Mon 2 Jan 2006")}"
+            ReceiptPeriod.Month -> layout(it.starts, "January 2006")
+        }
+        Receipt(period, dollars(it.cents))
+    }
+}

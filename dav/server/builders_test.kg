@@ -21,10 +21,10 @@ fun secretary(db: Db, env: Env, name: String): Request {
 }
 
 // A school every field of which is filled and holds, nicknamed as its
-// name's first 20 characters.
+// name's first 20 characters, but for the date its fee was paid.
 fun fields(name: String): SchoolFields = SchoolFields(
     name.take(20), name, "1 High Street", "", "Kew", "3101", "03 9853 0000", "East",
-    "1", "2", "0", "3", "120.50",
+    "1", "2", "0", "3", "120.50", "",
 )
 
 // who adds a school of that name; its id.

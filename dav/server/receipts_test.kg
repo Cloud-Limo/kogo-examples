@@ -1,0 +1,25 @@
+package dav
+
+import kogo.test.assertEquals
+import kogo.test.call
+
+environment Env
+
+committing "receipts sums the fees paid by day, by week from Monday, or by month, leaving out days and fees with none" { db, env ->
+    val ann = secretary(db, env, "ann")
+    val paid = { name: String, fee: String, on: String ->
+        call(db, env, ann, dav.addSchool, fields(name).copy(feePaid = fee, dateFeePaid = on)).ok()
+    }
+    paid("A", "100", "2026-11-30")
+    paid("B", "50.50", "2026-12-01")
+    paid("C", "20", "2026-12-01")
+    paid("D", "30", "2026-12-06")
+    paid("E", "40", "2026-12-07")
+    paid("F", "120.50", "")
+    val report = { by: ReceiptPeriod -> call(db, env, ann, dav.receipts, ReceiptsBy(by)).ok() }
+    assertEquals(listOf(Receipt("Mon 30 Nov 2026", "100.00"), Receipt("Tue 1 Dec 2026", "70.50"),
+        Receipt("Sun 6 Dec 2026", "30.00"), Receipt("Mon 7 Dec 2026", "40.00")), report(ReceiptPeriod.Day))
+    assertEquals(listOf(Receipt("Week of Mon 30 Nov 2026", "200.50"), Receipt("Week of Mon 7 Dec 2026", "40.00")),
+        report(ReceiptPeriod.Week))
+    assertEquals(listOf(Receipt("November 2026", "100.00"), Receipt("December 2026", "140.50")), report(ReceiptPeriod.Month))
+}

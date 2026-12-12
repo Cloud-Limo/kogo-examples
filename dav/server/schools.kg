@@ -7,6 +7,7 @@ package dav
 
 import dav.schema.School as SchoolRow
 import kogo.rpc.Refused
+import kogo.time.LocalDate
 
 // A school's fields as the page holds them: text, as typed.
 data class SchoolFields(
@@ -23,6 +24,7 @@ data class SchoolFields(
     val cGradeTeams: String,
     val dGradeTeams: String,
     val feePaid: String,
+    val dateFeePaid: String,
 )
 
 data class SchoolRef(val id: Uuid)
@@ -41,6 +43,12 @@ data class NicknameText(val id: Uuid?, val nickname: String)
 // The nickname's refusal, in the words its save gives, or null.
 data class NicknameReading(val refusal: String?)
 
+// The date fee paid as typed, for its reader to read as the secretary
+// leaves the box, and its refusal, in the words its save gives, or null.
+data class DateFeePaidText(val text: String)
+
+data class DateFeePaidReading(val refusal: String?)
+
 // What the secretary has typed of a nickname, to find its school by.
 data class NicknameStart(val text: String)
 
@@ -48,7 +56,8 @@ data class NicknameStart(val text: String)
 data class FoundSchool(val id: Uuid, val nickname: String, val name: String)
 
 // A school as the page shows it. A field with nothing in it is null;
-// the fee is dollars and cents, as 120.50.
+// the fee is dollars and cents, as 120.50, and the date it was paid
+// is null until it is known.
 data class School(
     val id: Uuid,
     val nickname: String,
@@ -64,6 +73,7 @@ data class School(
     val cGradeTeams: Int,
     val dGradeTeams: Int,
     val feePaid: String,
+    val dateFeePaid: LocalDate?,
 )
 
 // A row of the list of schools.
@@ -96,6 +106,10 @@ private val POSTCODE: Regex = Regex("^[0-9]{4}$")
 // Dollars, and cents if any: 120, or 120.50. Six figures of dollars
 // is more than any school pays.
 private val DOLLARS: Regex = Regex("^([0-9]{1,6})(\\.([0-9]{2}))?$")
+
+// A day as the wire writes one, 2026-12-31; Postgres says whether it
+// is a day of the calendar.
+private val DAY: Regex = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
 
 // Kept without the spaces at its ends, so that " Kew" is "Kew" and
 // clashes with it.
@@ -133,10 +147,23 @@ private fun nickname(tx: Tx, id: Uuid?, text: String): Either<String, String> = 
     nickname
 }
 
+// The date fee paid's reader: the save reads it with this, and the page
+// asks it, by readDateFeePaid, as the secretary leaves the box. Left
+// empty, the day is not known.
+private fun dateFeePaid(tx: Tx, text: String): Either<String, LocalDate?> = either {
+    val kept = text.trim()
+    val words = "Date fee paid is a day, written as 2026-12-31."
+    if (kept.isEmpty()) null else {
+        ensure(DAY.matches(kept)) { words }
+        tx.querySingle<LocalDate?>(sql"select case when pg_input_is_valid($kept, 'date') then $kept::text::date end")
+            ?: raise(words)
+    }
+}
+
 // A field's refusal, as the words under the box at key of the input.
 private fun <A> Either<String, A>.at(key: String): Either<Refused, A> = mapLeft { Refused(it, key) }
 
-private fun dollars(cents: Long): String = "${cents / 100}.${"${cents % 100}".padStart(2, '0')}"
+internal fun dollars(cents: Long): String = "${cents / 100}.${"${cents % 100}".padStart(2, '0')}"
 
 // What the secretary typed, as the row it makes, or the first field
 // refused, named by its key under the input's path at. Each refuses
@@ -151,17 +178,21 @@ private fun entered(tx: Tx, id: Uuid, f: SchoolFields, at: String): Either<Refus
     ensure(POSTCODE.matches(postcode)) { Refused("Postcode is four digits, as 3000 or 0800.", "${at}postcode") }
     val telephone = required("Telephone number", f.telephoneNumber, TELEPHONE_MAX).at("${at}telephoneNumber").bind()
     val region = optional("Region", f.region, REGION_MAX).at("${at}region").bind()
+    val fee = cents(f.feePaid).at("${at}feePaid").bind()
+    val paidOn = dateFeePaid(tx, f.dateFeePaid).at("${at}dateFeePaid").bind()
+    ensure(paidOn == null || fee > 0) { Refused("A fee of 0 has no date paid: leave this empty, or enter the fee.", "${at}dateFeePaid") }
     SchoolRow(
         id, name, line1, line2, suburb, postcode, telephone, region,
         teams("A", f.aGradeTeams).at("${at}aGradeTeams").bind(), teams("B", f.bGradeTeams).at("${at}bGradeTeams").bind(),
         teams("C", f.cGradeTeams).at("${at}cGradeTeams").bind(), teams("D", f.dGradeTeams).at("${at}dGradeTeams").bind(),
-        cents(f.feePaid).at("${at}feePaid").bind(), nickname,
+        fee, nickname, paidOn,
     )
 }
 
 private fun shown(row: SchoolRow): School = School(
     row.id, row.nickname, row.name, row.addressLine1, row.addressLine2, row.suburb, row.postcode, row.telephoneNumber,
     row.region, row.aGradeTeams, row.bGradeTeams, row.cGradeTeams, row.dGradeTeams, dollars(row.feePaidCents),
+    row.dateFeePaid,
 )
 
 private fun taken(name: String): String = "There is a school named $name already."
@@ -190,6 +221,10 @@ fun readNickname(env: Env, call: Signed, input: NicknameText): Either<String, Ni
     NicknameReading(nickname(call.tx, input.id, input.nickname).fold({ it }, { null }))
 }
 
+fun readDateFeePaid(env: Env, call: Signed, input: DateFeePaidText): Either<String, DateFeePaidReading> = either {
+    DateFeePaidReading(dateFeePaid(call.tx, input.text).fold({ it }, { null }))
+}
+
 fun school(env: Env, call: Signed, input: SchoolRef): Either<String, School> = either {
     shown(call.tx.queryOne<SchoolRow>(sql"select * from school where id = ${input.id}") ?: raise("There is no such school."))
 }
@@ -198,10 +233,10 @@ fun addSchool(env: Env, call: Signed, input: SchoolFields): Either<Refused, Scho
     val s = entered(call.tx, newId(), input, "").bind()
     val made = call.tx.queryOne<SchoolRow>(sql"""
         insert into school (id, nickname, name, address_line1, address_line2, suburb, postcode, telephone_number, region,
-            a_grade_teams, b_grade_teams, c_grade_teams, d_grade_teams, fee_paid_cents)
+            a_grade_teams, b_grade_teams, c_grade_teams, d_grade_teams, fee_paid_cents, date_fee_paid)
         values (${s.id}, ${s.nickname}, ${s.name}, ${s.addressLine1}, ${s.addressLine2}, ${s.suburb}, ${s.postcode},
             ${s.telephoneNumber}, ${s.region}, ${s.aGradeTeams}, ${s.bGradeTeams}, ${s.cGradeTeams},
-            ${s.dGradeTeams}, ${s.feePaidCents})
+            ${s.dGradeTeams}, ${s.feePaidCents}, ${s.dateFeePaid})
         on conflict (name) do nothing returning *
     """) ?: raise(Refused(taken(s.name), "name"))
     shown(made)
@@ -214,7 +249,8 @@ fun changeSchool(env: Env, call: Signed, input: ChangedSchool): Either<Refused, 
         update school set nickname = ${s.nickname}, name = ${s.name}, address_line1 = ${s.addressLine1}, address_line2 = ${s.addressLine2},
             suburb = ${s.suburb}, postcode = ${s.postcode}, telephone_number = ${s.telephoneNumber},
             region = ${s.region}, a_grade_teams = ${s.aGradeTeams}, b_grade_teams = ${s.bGradeTeams},
-            c_grade_teams = ${s.cGradeTeams}, d_grade_teams = ${s.dGradeTeams}, fee_paid_cents = ${s.feePaidCents}
+            c_grade_teams = ${s.cGradeTeams}, d_grade_teams = ${s.dGradeTeams}, fee_paid_cents = ${s.feePaidCents},
+            date_fee_paid = ${s.dateFeePaid}
         where id = ${s.id}
         returning *
     """) ?: raise(Refused("There is no such school.", null))
